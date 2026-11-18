@@ -1,0 +1,35 @@
+version: "3.8"
+
+services:
+  # EduCRM Pro Next.js Web ilovasi
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: edupro_crm_web
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=postgresql://edupro:edupro_secret_2025@postgres:5432/edupro_db?schema=public
+      - JWT_SECRET=edupro-super-secret-jwt-key-2025-uzbekistan
+      - NEXT_PUBLIC_APP_URL=http://localhost:3000
+    depends_on:
+      - postgres
+
+  # PostgreSQL 16 Relyatsion Ma'lumotlar Bazasi
+  postgres:
+    image: postgres:16-alpine
+    container_name: edupro_crm_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: edupro
+      POSTGRES_PASSWORD: edupro_secret_2025
+      POSTGRES_DB: edupro_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:

@@ -1,0 +1,385 @@
+// EduCRM Pro - Prisma Ma'lumotlar Bazasi Sxemasi
+// PostgreSQL va SQLite bilan to'liq moslashuvchan
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite" // production uchun "postgresql" ga o'zgartirilishi mumkin
+  url      = env("DATABASE_URL")
+}
+
+// 1. Foydalanuvchilar (users)
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  phone         String    @unique
+  passwordHash  String
+  role          String    @default("STUDENT") // ADMIN, MANAGER, CASHIER, TEACHER, STUDENT, PARENT
+  firstName     String
+  lastName      String
+  avatarUrl     String?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Munosabatlar
+  student       Student?
+  teacher       Teacher?
+  auditLogs     AuditLog[]
+  notifications Notification[]
+  expenses      Expense[]
+  paymentsCreated Payment[]
+  leadsAssigned Lead[]
+}
+
+// 2. O'quvchilar (students)
+model Student {
+  id              String         @id @default(cuid())
+  userId          String         @unique
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  birthDate       DateTime?
+  gender          String?        // MALE, FEMALE
+  address         String?
+  parentName      String?
+  parentPhone     String?
+  status          String         @default("ACTIVE") // ACTIVE, FROZEN, GRADUATED, DROPPED
+  balance         Float          @default(0.0)      // So'mda ijobiy yoki qarzdorlik (-)
+  discountPercent Int            @default(0)
+  notes           String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  // Munosabatlar
+  groupStudents   GroupStudent[]
+  attendance      Attendance[]
+  grades          Grade[]
+  submissions     Submission[]
+  testResults     TestResult[]
+  payments        Payment[]
+}
+
+// 3. O'qituvchilar (teachers)
+model Teacher {
+  id              String       @id @default(cuid())
+  userId          String       @unique
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  specialization  String       // Masalan: "Full-Stack Web Development", "Python & Data Science"
+  salaryType      String       @default("FIXED") // FIXED, PERCENTAGE, PER_LESSON
+  salaryAmount    Float        @default(0.0)     // Fix stavka yoki foiz (masalan 40%)
+  bio             String?
+  hiredAt         DateTime     @default(now())
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  // Munosabatlar
+  groups          Group[]
+  homeworks       Homework[]
+  salaries        Salary[]
+  tests           Test[]
+}
+
+// 4. Kurslar (courses)
+model Course {
+  id                    String      @id @default(cuid())
+  name                  String      // Masalan: "Frontend React & Next.js"
+  code                  String      @unique // Masalan: "FE-NEXT"
+  description           String?
+  durationMonths        Int         @default(6)
+  lessonDurationMinutes Int         @default(90)
+  pricePerMonth         Float       // Masalan: 1200000
+  category              String      @default("IT") // IT, LANGUAGES, DESIGN, FOUNDATION
+  isActive              Boolean     @default(true)
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  // Munosabatlar
+  groups                Group[]
+  materials             Material[]
+  leads                 Lead[]
+}
+
+// 5. Xonalar (rooms)
+model Room {
+  id          String      @id @default(cuid())
+  name        String      // Masalan: "101-Turing Xonasi"
+  roomNumber  String      @unique
+  capacity    Int         @default(20)
+  equipment   String?     // Proyektor, 20 ta PC, Wi-Fi, Konditsioner
+  isActive    Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  // Munosabatlar
+  groups      Group[]
+  schedules   Schedule[]
+}
+
+// 6. Guruhlar (groups)
+model Group {
+  id          String         @id @default(cuid())
+  name        String         @unique // Masalan: "FE-101 (Frontend guruh)"
+  courseId    String
+  course      Course         @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  teacherId   String
+  teacher     Teacher        @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  roomId      String?
+  room        Room?          @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  status      String         @default("ACTIVE") // PLANNED, ACTIVE, COMPLETED, CANCELLED
+  startDate   DateTime
+  endDate     DateTime?
+  capacity    Int            @default(20)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  // Munosabatlar
+  groupStudents GroupStudent[]
+  schedules     Schedule[]
+  attendance    Attendance[]
+  grades        Grade[]
+  homeworks     Homework[]
+  materials     Material[]
+  tests         Test[]
+}
+
+// 7. Guruh O'quvchilari (group_students)
+model GroupStudent {
+  id          String    @id @default(cuid())
+  groupId     String
+  group       Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  joinedAt    DateTime  @default(now())
+  status      String    @default("ACTIVE") // ACTIVE, TRANSFERRED, GRADUATED, DROPPED
+
+  @@unique([groupId, studentId])
+}
+
+// 8. Dars Jadvallari (schedules)
+model Schedule {
+  id          String    @id @default(cuid())
+  groupId     String
+  group       Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  roomId      String
+  room        Room      @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  dayOfWeek   Int       // 1 (Dushanba) .. 7 (Yakshanba)
+  startTime   String    // Masalan: "14:00"
+  endTime     String    // Masalan: "16:00"
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// 9. Davomat (attendance)
+model Attendance {
+  id          String    @id @default(cuid())
+  groupId     String
+  group       Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  date        DateTime  // Dars kuni
+  status      String    @default("PRESENT") // PRESENT, ABSENT, LATE, EXCUSED
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([groupId, studentId, date])
+}
+
+// 10. Baholar (grades)
+model Grade {
+  id          String    @id @default(cuid())
+  groupId     String
+  group       Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  date        DateTime  @default(now())
+  type        String    @default("LESSON") // LESSON, HOMEWORK, TEST, EXAM
+  score       Float     // Masalan: 85
+  maxScore    Float     @default(100)
+  comment     String?
+  createdAt   DateTime  @default(now())
+}
+
+// 11. Uy Vazifalari (homeworks)
+model Homework {
+  id          String       @id @default(cuid())
+  groupId     String
+  group       Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  teacherId   String
+  teacher     Teacher      @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  title       String
+  description String
+  fileUrl     String?
+  dueDate     DateTime
+  maxScore    Float        @default(100)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  // Munosabatlar
+  submissions Submission[]
+}
+
+// 12. Topshirilgan Vazifalar (submissions)
+model Submission {
+  id          String    @id @default(cuid())
+  homeworkId  String
+  homework    Homework  @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  content     String?   // Matnli javob yoki GitHub havolasi
+  fileUrl     String?
+  score       Float?
+  feedback    String?
+  status      String    @default("SUBMITTED") // SUBMITTED, GRADED, LATE
+  submittedAt DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([homeworkId, studentId])
+}
+
+// 13. Dars Materiallari (materials)
+model Material {
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  fileUrl     String    // Fayl yo'li yoki YouTube/drive havolasi
+  fileType    String    @default("PDF") // PDF, VIDEO, LINK, ARCHIVE
+  courseId    String
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  groupId     String?
+  group       Group?    @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+}
+
+// 14. Testlar va Imtihonlar (tests)
+model Test {
+  id              String         @id @default(cuid())
+  groupId         String
+  group           Group          @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  teacherId       String
+  teacher         Teacher        @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  title           String
+  description     String?
+  durationMinutes Int            @default(30)
+  passingScore    Float          @default(60)
+  isActive        Boolean        @default(true)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  // Munosabatlar
+  questions       TestQuestion[]
+  results         TestResult[]
+}
+
+// 15. Test Savollari (test_questions)
+model TestQuestion {
+  id                 String   @id @default(cuid())
+  testId             String
+  test               Test     @relation(fields: [testId], references: [id], onDelete: Cascade)
+  questionText       String
+  options            String   // JSON string: ["Variant A", "Variant B", "Variant C", "Variant D"]
+  correctAnswerIndex Int      // 0, 1, 2, 3
+  points             Float    @default(10)
+}
+
+// 16. Test Natijalari (test_results)
+model TestResult {
+  id          String    @id @default(cuid())
+  testId      String
+  test        Test      @relation(fields: [testId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  score       Float
+  totalPoints Float
+  passed      Boolean
+  answers     String    // JSON string of student answers
+  submittedAt DateTime  @default(now())
+}
+
+// 17. To'lovlar (payments)
+model Payment {
+  id            String    @id @default(cuid())
+  studentId     String
+  student       Student   @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  amount        Float
+  paymentMethod String    @default("CASH") // CASH, CARD, CLICK, PAYME, BANK_TRANSFER
+  receiptNumber String    @unique          // Masalan: "INV-2025-0012"
+  status        String    @default("COMPLETED") // COMPLETED, REFUNDED
+  notes         String?
+  createdById   String?
+  createdBy     User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime  @default(now())
+}
+
+// 18. Xarajatlar (expenses)
+model Expense {
+  id            String    @id @default(cuid())
+  title         String
+  category      String    @default("OTHER") // RENT, UTILITIES, SALARY, MARKETING, EQUIPMENT, OTHER
+  amount        Float
+  paymentMethod String    @default("BANK_TRANSFER")
+  date          DateTime  @default(now())
+  description   String?
+  createdById   String?
+  createdBy     User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime  @default(now())
+}
+
+// 19. Oyliklar (salaries)
+model Salary {
+  id          String    @id @default(cuid())
+  teacherId   String
+  teacher     Teacher   @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  month       Int       // 1 - 12
+  year        Int       // 2025
+  amount      Float
+  bonus       Float     @default(0)
+  deductions  Float     @default(0)
+  status      String    @default("CALCULATED") // CALCULATED, PAID
+  paidAt      DateTime?
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// 20. Lidlar - CRM Voronkasi (leads)
+model Lead {
+  id           String    @id @default(cuid())
+  fullName     String
+  phone        String
+  courseId     String?
+  course       Course?   @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  source       String    @default("TELEGRAM") // INSTAGRAM, TELEGRAM, RECOMMENDATION, WEBSITE, OUTDOOR
+  status       String    @default("NEW") // NEW, CONTACTED, TRIAL_SCHEDULED, TRIAL_ATTENDED, ENROLLED, REJECTED
+  notes        String?
+  assignedToId String?
+  assignedTo   User?     @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+// 21. Xabarnomalar (notifications)
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String    @default("SYSTEM") // PAYMENT, ACADEMIC, SYSTEM, ATTENDANCE
+  isRead    Boolean   @default(false)
+  createdAt DateTime  @default(now())
+}
+
+// 22. Audit Qaydlari (audit_logs)
+model AuditLog {
+  id        String    @id @default(cuid())
+  userId    String?
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String    // CREATE, UPDATE, DELETE, LOGIN, LOGOUT
+  entity    String    // STUDENT, PAYMENT, ATTENDANCE, GROUP, etc.
+  entityId  String?
+  details   String?   // JSON tafsilotlar
+  ipAddress String?
+  createdAt DateTime  @default(now())
+}
