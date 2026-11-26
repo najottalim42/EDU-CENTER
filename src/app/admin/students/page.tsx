@@ -13,6 +13,8 @@ export default function StudentsManagementPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [groups, setGroups] = useState<any[]>([]);
+  const [groupFilter, setGroupFilter] = useState("ALL");
 
   // Modal holatlari
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -27,9 +29,25 @@ export default function StudentsManagementPage() {
     email: "",
     parentName: "",
     parentPhone: "",
-    groupId: "grp_fe101",
+    groupId: "",
     status: "ACTIVE",
   });
+
+  // Guruhlarni API dan olish
+  const fetchGroups = async () => {
+    try {
+      const res = await fetch("/api/groups");
+      const data = await res.json();
+      if (data.success) {
+        setGroups(data.groups);
+        if (data.groups.length > 0) {
+          setFormData((prev) => ({ ...prev, groupId: data.groups[0].id }));
+        }
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   const fetchStudents = async () => {
     try {
@@ -47,8 +65,18 @@ export default function StudentsManagementPage() {
   };
 
   useEffect(() => {
+    fetchGroups();
+  }, []);
+
+  useEffect(() => {
     fetchStudents();
   }, [search, statusFilter]);
+
+  // Guruh filtri bo'yicha filtrlangan o'quvchilar
+  const filteredStudents =
+    groupFilter === "ALL"
+      ? students
+      : students.filter((s) => s.groupName === groupFilter);
 
   // Yangi o'quvchi qo'shish
   const handleAddSubmit = async (e: React.FormEvent) => {
@@ -69,7 +97,7 @@ export default function StudentsManagementPage() {
           email: "",
           parentName: "",
           parentPhone: "",
-          groupId: "grp_fe101",
+          groupId: groups.length > 0 ? groups[0].id : "",
           status: "ACTIVE",
         });
         fetchStudents();
@@ -116,7 +144,7 @@ export default function StudentsManagementPage() {
 
   // Excel faylga eksport qilish
   const exportToExcel = () => {
-    const exportData = students.map((s) => ({
+    const exportData = filteredStudents.map((s) => ({
       ID: s.id,
       Ism: s.user?.firstName || "",
       Familiya: s.user?.lastName || "",
@@ -144,7 +172,7 @@ export default function StudentsManagementPage() {
       email: student.user?.email || "",
       parentName: student.parentName || "",
       parentPhone: student.parentPhone || "",
-      groupId: "grp_fe101",
+      groupId: student.groupId || (groups.length > 0 ? groups[0].id : ""),
       status: student.status || "ACTIVE",
     });
     setIsEditModalOpen(true);
@@ -159,7 +187,7 @@ export default function StudentsManagementPage() {
             O'quvchilar Boshqaruvi
           </h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            Jami {students.length} nafar ro'yxatga olingan o'quvchi
+            Jami {filteredStudents.length} nafar ro'yxatga olingan o'quvchi
           </p>
         </div>
 
@@ -208,6 +236,17 @@ export default function StudentsManagementPage() {
               {st === "ALL" ? "Barchasi" : st === "ACTIVE" ? "Faol" : st === "FROZEN" ? "Muzlatilgan" : "Bitirgan"}
             </button>
           ))}
+
+          <select
+            value={groupFilter}
+            onChange={(e) => setGroupFilter(e.target.value)}
+            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 shrink-0"
+          >
+            <option value="ALL">Barcha guruhlar</option>
+            {groups.map((g) => (
+              <option key={g.id} value={g.name}>{g.name}</option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -234,14 +273,14 @@ export default function StudentsManagementPage() {
                     Yuklanmoqda...
                   </td>
                 </tr>
-              ) : students.length === 0 ? (
+              ) : filteredStudents.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="text-center py-10 text-slate-400">
                     O'quvchilar topilmadi
                   </td>
                 </tr>
               ) : (
-                students.map((s) => {
+                filteredStudents.map((s) => {
                   const isDebtor = s.balance < 0;
                   return (
                     <tr key={s.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition">
@@ -422,10 +461,10 @@ export default function StudentsManagementPage() {
                   onChange={(e) => setFormData({ ...formData, groupId: e.target.value })}
                   className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:ring-2 focus:ring-indigo-500"
                 >
-                  <option value="grp_fe101">FE-101 (Frontend Intensiv)</option>
-                  <option value="grp_fe102">FE-102 (Next.js & TypeScript)</option>
-                  <option value="grp_py201">PY-201 (Python Backend)</option>
-                  <option value="grp_ui301">UI-301 (UI/UX Mahorati)</option>
+                  <option value="">— Guruh tanlang —</option>
+                  {groups.map((g) => (
+                    <option key={g.id} value={g.id}>{g.name} ({g.course?.name})</option>
+                  ))}
                 </select>
               </div>
 
@@ -529,6 +568,20 @@ export default function StudentsManagementPage() {
                     className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold uppercase text-slate-500">Guruhni Tanlang</label>
+                <select
+                  value={formData.groupId}
+                  onChange={(e) => setFormData({ ...formData, groupId: e.target.value })}
+                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                >
+                  <option value="">— Guruh tanlang —</option>
+                  {groups.map((g) => (
+                    <option key={g.id} value={g.id}>{g.name} ({g.course?.name})</option>
+                  ))}
+                </select>
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">

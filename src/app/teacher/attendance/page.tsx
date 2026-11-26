@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { Suspense, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   CheckSquare, Calendar, CheckCircle,
-  Clock, Save, Sparkles, ArrowLeft
+  Clock, Save, Sparkles, ArrowLeft, Loader2
 } from "lucide-react";
 
-export default function FastAttendancePage() {
+function AttendanceContent() {
   const searchParams = useSearchParams();
   const groupIdFromUrl = searchParams.get("groupId");
 
@@ -274,5 +274,13 @@ export default function FastAttendancePage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function FastAttendancePage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-purple-500" /></div>}>
+      <AttendanceContent />
+    </Suspense>
   );
 }

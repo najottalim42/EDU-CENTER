@@ -48,17 +48,16 @@ export default function Sidebar({ panelType, isOpen = false, onClose }: SidebarP
     { label: "Uy Vazifalari", href: "/teacher/homeworks", icon: FileText },
   ];
 
-  // O'quvchi havolalari
+  // O'quvchi havolalari — rasmga muvofiq
   const studentLinks: NavLink[] = [
-    { label: "Asosiy Panel", href: "/student", icon: LayoutDashboard },
-    { label: "Dars Jadvali", href: "/student/schedule", icon: Calendar },
-    { label: "Vazifalarim", href: "/student/homeworks", icon: FileText, badge: "1 ta" },
-    { label: "Baholar & Davomat", href: "/student/grades", icon: CheckSquare },
-    { label: "Materiallar", href: "/student/materials", icon: BookOpen },
-    { label: "Onlayn Testlar", href: "/student/tests", icon: HelpCircle },
-    { label: "To'lovlar & Qarz", href: "/student/finance", icon: CreditCard },
-    { label: "Reyting & Nishonlar", href: "/student/ranking", icon: Award },
-    { label: "Mening Profilim", href: "/student/profile", icon: Settings },
+    { label: "Bosh sahifa", href: "/student", icon: LayoutDashboard },
+    { label: "To'lovlarim", href: "/student/finance", icon: CreditCard },
+    { label: "Guruhlarim", href: "/student/grades", icon: Users },
+    { label: "Ko'rsatgichlarim", href: "/student/homeworks", icon: CheckSquare },
+    { label: "Reyting", href: "/student/ranking", icon: Award },
+    { label: "Do'kon", href: "/student/tests", icon: Sparkles },
+    { label: "Qo'shimcha darslar", href: "/student/materials", icon: BookOpen },
+    { label: "Sozlamalar", href: "/student/profile", icon: Settings },
   ];
 
   const currentLinks: NavLink[] =

@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { Suspense, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   FileText, Plus, CheckCircle, Clock, ExternalLink,
-  MessageSquare, Star, X, ArrowLeft
+  MessageSquare, Star, X, ArrowLeft, Loader2
 } from "lucide-react";
 
-export default function TeacherHomeworksPage() {
+function HomeworksContent() {
   const searchParams = useSearchParams();
   const groupIdFromUrl = searchParams.get("groupId");
   const [groupName, setGroupName] = useState<string | null>(null);
@@ -257,5 +257,13 @@ export default function TeacherHomeworksPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function TeacherHomeworksPage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-amber-500" /></div>}>
+      <HomeworksContent />
+    </Suspense>
   );
 }
